@@ -25,3 +25,8 @@ Edit [`src/data/portfolio.ts`](src/data/portfolio.ts) to configure your personal
 npm run build
 npm run preview
 ```
+
+## Design System
+
+- **Palette**: Midnight Navy (`#0F2238`), Deep Navy (`#0A1A2A`), Steel Navy (`#17324A`), Metallic Gold (`#C9A24D`), Pure White (`#FFFFFF`), Luxury Black (`#040307`)
+- **Projects**: SMARTKART, ARTIVA, TRAVELMIND AI, PEERLAND, FLOODWISE AI, STUDENT EVALUATION SYSTEM
