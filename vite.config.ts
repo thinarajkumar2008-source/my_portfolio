@@ -1,12 +1,11 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    host: true
+    host: true,
   },
   build: {
     chunkSizeWarningLimit: 1600,
@@ -14,9 +13,9 @@ export default defineConfig({
       output: {
         manualChunks: {
           three_vendor: ['three', '@react-three/fiber', '@react-three/drei'],
-          animation_vendor: ['framer-motion', 'canvas-confetti'],
-        }
-      }
-    }
-  }
-})
+          motion_vendor: ['framer-motion', 'gsap'],
+        },
+      },
+    },
+  },
+});
