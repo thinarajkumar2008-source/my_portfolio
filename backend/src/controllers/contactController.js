@@ -7,7 +7,10 @@ function sanitizePayload(body = {}) {
   return {
     name: typeof body.name === 'string' ? body.name.trim() : '',
     email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : '',
-    subject: typeof body.subject === 'string' ? body.subject.trim() : '',
+    subject:
+      typeof body.subject === 'string' && body.subject.trim()
+        ? body.subject.trim()
+        : 'General Inquiry',
     message: typeof body.message === 'string' ? body.message.trim() : '',
   };
 }
@@ -15,17 +18,27 @@ function sanitizePayload(body = {}) {
 function validateContactInput({ name, email, subject, message }) {
   const errors = {};
   if (!name || name.length < 2) {
-    errors.name = 'Name must be at least 2 characters.';
+    errors.name = 'Full Name must be at least 2 characters.';
+  } else if (name.length > 100) {
+    errors.name = 'Full Name cannot exceed 100 characters.';
   }
+
   if (!email || !EMAIL_PATTERN.test(email)) {
     errors.email = 'Please provide a valid email address.';
+  } else if (email.length > 254) {
+    errors.email = 'Email address cannot exceed 254 characters.';
   }
-  if (!subject || subject.length < 3) {
-    errors.subject = 'Subject must be at least 3 characters.';
+
+  if (subject && subject.length > 160) {
+    errors.subject = 'Subject cannot exceed 160 characters.';
   }
+
   if (!message || message.length < 10) {
     errors.message = 'Message must be at least 10 characters.';
+  } else if (message.length > 5000) {
+    errors.message = 'Message cannot exceed 5000 characters.';
   }
+
   return errors;
 }
 
@@ -53,7 +66,7 @@ function requireAdminKey(req, res) {
 
 /**
  * POST /api/contact
- * Validates and persists a visitor contact message to MongoDB.
+ * Validates and persists a visitor contact message to MongoDB (thina_portfolio.contacts).
  */
 export async function createContactMessage(req, res, next) {
   try {
@@ -82,6 +95,8 @@ export async function createContactMessage(req, res, next) {
       message: 'Your message has been received and stored successfully.',
       data: {
         id: created._id,
+        status: created.status,
+        submissionDate: created.submissionDate,
         createdAt: created.createdAt,
       },
     });
@@ -118,7 +133,7 @@ export async function getContactMessages(req, res, next) {
 
 /**
  * PATCH /api/contact/:id
- * Updates a message status (unread | read | archived), protected by x-admin-key.
+ * Updates a message status (New | Read | Archived), protected by x-admin-key.
  */
 export async function updateContactStatus(req, res, next) {
   try {
@@ -132,10 +147,10 @@ export async function updateContactStatus(req, res, next) {
     }
 
     const { status } = req.body || {};
-    if (!['unread', 'read', 'archived'].includes(status)) {
+    if (!['New', 'Read', 'Archived'].includes(status)) {
       return res.status(400).json({
         success: false,
-        message: 'Status must be one of: unread, read, archived.',
+        message: 'Status must be one of: New, Read, Archived.',
       });
     }
 

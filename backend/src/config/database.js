@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 
 /**
- * Connects to MongoDB using the MONGODB_URI environment variable.
- * Leaves the server running in degraded mode if MONGODB_URI is not yet configured.
+ * Connects to MongoDB Atlas (database: thina_portfolio) using MONGODB_URI.
  */
 export async function connectDatabase() {
   const uri = process.env.MONGODB_URI?.trim();
+  const dbName = process.env.MONGODB_DB_NAME?.trim() || 'thina_portfolio';
 
   if (!uri) {
     console.warn(
@@ -16,9 +16,12 @@ export async function connectDatabase() {
 
   try {
     await mongoose.connect(uri, {
+      dbName,
       serverSelectionTimeoutMS: 8000,
     });
-    console.log(`[DB] Connected to MongoDB (${mongoose.connection.host})`);
+    console.log(
+      `[DB] Connected to MongoDB database "${mongoose.connection.name}" (${mongoose.connection.host})`
+    );
     return true;
   } catch (error) {
     console.error('[DB] MongoDB connection failed:', error.message);
