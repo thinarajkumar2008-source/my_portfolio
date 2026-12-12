@@ -31,12 +31,24 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  const statusCode = err.statusCode || 500;
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    return res.status(413).json({
+      success: false,
+      message: 'Request payload exceeds the maximum allowed size (16 KB).',
+    });
+  }
+
+  const statusCode = err.statusCode || err.status || 500;
+  if (statusCode >= 500) {
+    console.error('[ERROR]', err.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Internal server error.',
+    });
+  }
+
   return res.status(statusCode).json({
     success: false,
-    message:
-      process.env.NODE_ENV === 'production' && statusCode === 500
-        ? 'Internal server error.'
-        : err.message || 'Internal server error.',
+    message: err.message || 'Request failed.',
   });
 }
