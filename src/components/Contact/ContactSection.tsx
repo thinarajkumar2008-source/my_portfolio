@@ -10,9 +10,7 @@ import {
   ArrowUpRight,
   AlertCircle,
   CheckCircle2,
-  Copy,
-  Check,
-  Info,
+  Loader2,
 } from 'lucide-react';
 import { PORTFOLIO_PROFILE } from '../../data/portfolio';
 
@@ -34,8 +32,7 @@ type SubmitState =
   | { status: 'idle' }
   | { status: 'submitting' }
   | { status: 'sent'; message: string }
-  | { status: 'error'; message: string }
-  | { status: 'setup-required' };
+  | { status: 'error'; message: string };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -48,14 +45,12 @@ export const ContactSection: React.FC = () => {
   });
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitState, setSubmitState] = useState<SubmitState>({ status: 'idle' });
-  const [copied, setCopied] = useState(false);
 
-  const web3FormsKey =
-    import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || PORTFOLIO_PROFILE.web3FormsAccessKey;
-  const customEndpoint =
-    import.meta.env.VITE_CONTACT_FORM_ENDPOINT || PORTFOLIO_PROFILE.contactFormEndpoint;
-
-  const isEmailServiceConfigured = Boolean(web3FormsKey || customEndpoint);
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+  const contactEndpoint =
+    import.meta.env.VITE_CONTACT_FORM_ENDPOINT ||
+    PORTFOLIO_PROFILE.contactFormEndpoint ||
+    `${apiBase}/api/contact`;
 
   const validate = (): FormErrors => {
     const nextErrors: FormErrors = {};
@@ -82,58 +77,54 @@ export const ContactSection: React.FC = () => {
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
-    if (submitState.status === 'error' || submitState.status === 'setup-required') {
+    if (submitState.status === 'error' || submitState.status === 'sent') {
       setSubmitState({ status: 'idle' });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitState.status === 'submitting') return;
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
-    if (!isEmailServiceConfigured) {
-      setSubmitState({ status: 'setup-required' });
-      return;
-    }
-
     setSubmitState({ status: 'submitting' });
     try {
-      const targetUrl = customEndpoint || 'https://api.web3forms.com/submit';
-      const payload = customEndpoint
-        ? {
-            name: values.name.trim(),
-            email: values.email.trim(),
-            subject: values.subject.trim(),
-            message: values.message.trim(),
-          }
-        : {
-            access_key: web3FormsKey,
-            name: values.name.trim(),
-            email: values.email.trim(),
-            subject: values.subject.trim(),
-            message: values.message.trim(),
-          };
-
-      const response = await fetch(targetUrl, {
+      const response = await fetch(contactEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          name: values.name.trim(),
+          email: values.email.trim(),
+          subject: values.subject.trim(),
+          message: values.message.trim(),
+        }),
       });
 
-      if (!response.ok) {
-        throw new Error(`Request failed with status ${response.status}`);
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok || !result?.success) {
+        if (result?.errors && typeof result.errors === 'object') {
+          setErrors(result.errors as FormErrors);
+        }
+        throw new Error(
+          result?.message ||
+            `Unable to store message (HTTP ${response.status}). Please ensure the backend server and database are running.`
+        );
       }
 
       setSubmitState({
         status: 'sent',
-        message: 'Your message has been delivered. Thank you for reaching out!',
+        message:
+          result.message ||
+          'Your message has been received and stored successfully.',
       });
       setValues({ name: '', email: '', subject: '', message: '' });
     } catch (error) {
@@ -142,17 +133,6 @@ export const ContactSection: React.FC = () => {
           ? error.message
           : 'Unable to send message right now. Please try again.';
       setSubmitState({ status: 'error', message });
-    }
-  };
-
-  const handleCopyMessage = async () => {
-    const formatted = `To: ${PORTFOLIO_PROFILE.fullName}\nFrom: ${values.name} (${values.email})\nSubject: ${values.subject}\n\n${values.message}`;
-    try {
-      await navigator.clipboard.writeText(formatted);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      // Clipboard unavailable
     }
   };
 
@@ -427,58 +407,6 @@ export const ContactSection: React.FC = () => {
                 </div>
               )}
 
-              {submitState.status === 'setup-required' && (
-                <div className="space-y-3 rounded-2xl border border-[#C9A24D]/45 bg-[#0F2238] p-4 text-xs sm:text-sm text-white">
-                  <div className="flex items-start gap-2.5">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C9A24D]" />
-                    <div>
-                      <p className="font-semibold text-white">
-                        Email delivery service not yet configured.
-                      </p>
-                      <p className="mt-1 text-white/80">
-                        Your message was validated and was not sent because no email backend key is configured. Add{' '}
-                        <code className="text-[#C9A24D]">VITE_WEB3FORMS_ACCESS_KEY</code> or{' '}
-                        <code className="text-[#C9A24D]">contactFormEndpoint</code> in{' '}
-                        <code className="text-white">src/data/portfolio.ts</code> to enable real email delivery.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleCopyMessage}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A24D]/45 bg-[#17324A] px-3.5 py-1.5 text-xs font-medium text-white hover:border-[#C9A24D]"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-300" />
-                          <span>Copied Message</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5 text-[#C9A24D]" />
-                          <span>Copy Formatted Message</span>
-                        </>
-                      )}
-                    </button>
-
-                    {PORTFOLIO_PROFILE.email && (
-                      <a
-                        href={`mailto:${PORTFOLIO_PROFILE.email}?subject=${encodeURIComponent(
-                          values.subject
-                        )}&body=${encodeURIComponent(
-                          `From: ${values.name} (${values.email})\n\n${values.message}`
-                        )}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A24D]/45 bg-[#C9A24D]/15 px-3.5 py-1.5 text-xs font-medium text-[#C9A24D]"
-                      >
-                        <Mail className="h-3.5 w-3.5" />
-                        <span>Open Email Draft</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              )}
-
               <button
                 type="submit"
                 disabled={submitState.status === 'submitting'}
@@ -487,7 +415,11 @@ export const ContactSection: React.FC = () => {
                 <span>
                   {submitState.status === 'submitting' ? 'Sending...' : 'Send Message'}
                 </span>
-                <Send className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                {submitState.status === 'submitting' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                )}
               </button>
             </form>
           </motion.div>
