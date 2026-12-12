@@ -1,14 +1,9 @@
 import { Router } from 'express';
-import {
-  createContactMessage,
-  getContactMessages,
-  updateContactStatus,
-} from '../controllers/contactController.js';
+import { createContactMessage } from '../controllers/contactController.js';
+import { contactRateLimiter } from '../middleware/security.js';
 
 const router = Router();
 
-router.post('/', createContactMessage);
-router.get('/', getContactMessages);
-router.patch('/:id', updateContactStatus);
+router.post('/', contactRateLimiter, createContactMessage);
 
 export default router;

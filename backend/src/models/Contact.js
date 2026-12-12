@@ -36,7 +36,7 @@ const contactSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['New', 'Read', 'Archived'],
+      enum: ['New', 'Read', 'Replied'],
       default: 'New',
     },
   },

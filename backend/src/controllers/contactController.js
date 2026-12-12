@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Contact } from '../models/Contact.js';
 import { isDatabaseConnected } from '../config/database.js';
 
@@ -10,6 +11,9 @@ function cleanText(value) {
 }
 
 function sanitizePayload(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { name: '', email: '', subject: 'General Inquiry', message: '' };
+  }
   const cleanSubject = cleanText(body.subject);
   return {
     name: cleanText(body.name),
@@ -46,18 +50,28 @@ function validateContactInput({ name, email, subject, message }) {
   return errors;
 }
 
+function keysMatch(provided, expected) {
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 function requireAdminKey(req, res) {
   const configuredKey = process.env.ADMIN_API_KEY?.trim();
   if (!configuredKey) {
     res.status(503).json({
       success: false,
-      message: 'ADMIN_API_KEY is not configured on the server.',
+      message: 'Admin access is not configured on the server.',
     });
     return false;
   }
 
-  const providedKey = req.headers['x-admin-key'];
-  if (!providedKey || providedKey !== configuredKey) {
+  const providedKey = typeof req.headers['x-admin-key'] === 'string'
+    ? req.headers['x-admin-key']
+    : '';
+
+  if (!providedKey || !keysMatch(providedKey, configuredKey)) {
     res.status(401).json({
       success: false,
       message: 'Unauthorized. Valid x-admin-key header is required.',
@@ -70,7 +84,7 @@ function requireAdminKey(req, res) {
 
 /**
  * POST /api/contact
- * Validates and persists a visitor contact message to MongoDB (thina_portfolio.contacts).
+ * Validates, sanitizes, and persists a visitor contact message to MongoDB (thina_portfolio.contacts).
  */
 export async function createContactMessage(req, res, next) {
   try {
@@ -88,7 +102,7 @@ export async function createContactMessage(req, res, next) {
     if (!isDatabaseConnected()) {
       return res.status(503).json({
         success: false,
-        message: 'Database is not connected. Configure MONGODB_URI in backend/.env.',
+        message: 'Service temporarily unavailable. Database connection is not active.',
       });
     }
 
@@ -120,7 +134,7 @@ export async function getContactMessages(req, res, next) {
     if (!isDatabaseConnected()) {
       return res.status(503).json({
         success: false,
-        message: 'Database is not connected.',
+        message: 'Service temporarily unavailable. Database connection is not active.',
       });
     }
 
@@ -146,7 +160,7 @@ export async function updateContactStatus(req, res, next) {
     if (!isDatabaseConnected()) {
       return res.status(503).json({
         success: false,
-        message: 'Database is not connected.',
+        message: 'Service temporarily unavailable. Database connection is not active.',
       });
     }
 
