@@ -3,15 +3,19 @@ import { isDatabaseConnected } from '../config/database.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function cleanText(value) {
+  return typeof value === 'string'
+    ? value.replace(/[<>]/g, '').replace(/\0/g, '').trim()
+    : '';
+}
+
 function sanitizePayload(body = {}) {
+  const cleanSubject = cleanText(body.subject);
   return {
-    name: typeof body.name === 'string' ? body.name.trim() : '',
-    email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : '',
-    subject:
-      typeof body.subject === 'string' && body.subject.trim()
-        ? body.subject.trim()
-        : 'General Inquiry',
-    message: typeof body.message === 'string' ? body.message.trim() : '',
+    name: cleanText(body.name),
+    email: cleanText(body.email).toLowerCase(),
+    subject: cleanSubject || 'General Inquiry',
+    message: cleanText(body.message),
   };
 }
 
