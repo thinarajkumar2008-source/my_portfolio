@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Contact } from '../models/Contact.js';
 import { isDatabaseConnected } from '../config/database.js';
+import { sendContactNotification } from '../services/emailService.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -107,6 +108,17 @@ export async function createContactMessage(req, res, next) {
     }
 
     const created = await Contact.create(data);
+
+    // Send optional email notification non-blockingly so DB persistence never fails on SMTP issues
+    sendContactNotification({
+      name: created.name,
+      email: created.email,
+      subject: created.subject,
+      message: created.message,
+      createdAt: created.createdAt,
+    }).catch((err) => {
+      console.warn('[MAIL] Notification delivery skipped/failed:', err.message);
+    });
 
     return res.status(201).json({
       success: true,
